@@ -2,6 +2,7 @@
 
 require_relative '../../../step/base'
 require_relative '../../../step/auctioner'
+require_relative '../../../step/programmer_auction_pass'
 
 module Engine
   module Game
@@ -9,6 +10,7 @@ module Engine
       module Step
         class MajorAuction < Engine::Step::Base
           include Engine::Step::Auctioner
+          include Engine::Step::ProgrammerAuctionPass
           ACTIONS = %w[bid pass].freeze
 
           # Minimum bid on a concession.
@@ -79,6 +81,12 @@ module Engine
               .difference(@game.pledged_minors.values)
               .select { |minor| minor.owner == current_entity }
               .to_h { |minor| [minor, "Bid with M#{minor.id}"] }
+          end
+
+          def activate_program_share_pass(entity, program)
+            return if program.indefinite
+
+            super
           end
 
           def process_bid(action)

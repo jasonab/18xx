@@ -10,6 +10,10 @@ module Engine
           def self.short_name
             'PCA'
           end
+
+          def show_auto?
+            true
+          end
         end
       end
     end

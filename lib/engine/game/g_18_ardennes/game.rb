@@ -115,6 +115,7 @@ module Engine
         end
 
         def major_auction_finished
+          remove_auction_share_pass_programs
           return if restricted?
 
           # The coloured icons showing which public companies can be started

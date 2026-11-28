@@ -3062,6 +3062,17 @@ module Engine
         end
       end
 
+      def remove_auction_share_pass_programs
+        @programmed_actions.each do |entity, programs|
+          programs.reject! do |program|
+            next false if !program.is_a?(Action::ProgramSharePass) || program.indefinite
+
+            player_log(entity, "Programmed action '#{program}' removed due to round change")
+            true
+          end
+        end
+      end
+
       def game_end_check_values
         self.class::GAME_END_CHECK
       end

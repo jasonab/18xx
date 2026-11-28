@@ -246,17 +246,8 @@ module Engine
           ])
         end
 
-        # Auto pass armed during the auction is meant for the auction only;
-        # ProgramSharePass#disable? would otherwise keep it into SR1.
         def init_round_finished
-          @programmed_actions.each do |entity, programs|
-            programs.reject! do |program|
-              next false if !program.is_a?(Action::ProgramSharePass) || program.indefinite
-
-              player_log(entity, "Programmed action '#{program}' removed due to round change")
-              true
-            end
-          end
+          remove_auction_share_pass_programs
         end
 
         def stock_round
