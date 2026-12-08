@@ -405,7 +405,9 @@ module Engine
     def walk_path_between_frames(callback)
       return clear_path_search unless @running
 
-      walk_path_slice { path_search_finished? || Time.now - @slice_start > FRAME_SLICE_SECONDS }
+      without_stack_traces do
+        walk_path_slice { path_search_finished? || Time.now - @slice_start > FRAME_SLICE_SECONDS }
+      end
       return next_frame { walk_path_between_frames(callback) } unless path_search_finished?
 
       train_routes, path_walk_timed_out = finish_path_search
@@ -422,6 +424,17 @@ module Engine
       @flash&.call("Auto route path walk failed to complete (#{error.message})")
       LOGGER.error("path walk failed with: #{error.class}: #{error.message}")
       callback&.call(static_routes)
+    end
+
+    def without_stack_traces
+      limit = `Error.stackTraceLimit`
+      enabled = `Opal.config.enable_stack_trace`
+      `Error.stackTraceLimit = 0`
+      `Opal.config.enable_stack_trace = false`
+      yield
+    ensure
+      `Error.stackTraceLimit = #{limit}`
+      `Opal.config.enable_stack_trace = #{enabled}`
     end
 
     def after_next_paint(&block)

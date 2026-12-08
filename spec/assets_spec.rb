@@ -782,19 +782,20 @@ describe 'Assets' do
 
         graph = game.graph_for_entity(corp)
         walk_token = graph.method(:walk_token)
-        walked_nodes = []
+        stack_traces_while_walking = []
         graph.define_singleton_method(:walk_token) do |node, **opts, &block|
-          walked_nodes << node if opts[:links]
+          stack_traces_while_walking << `Opal.config.enable_stack_trace` if opts[:links]
           walk_token.call(node, **opts, &block)
         end
+        stack_trace_limit = `String(Error.stackTraceLimit)`
 
         router = Engine::AutoRouter.new(game)
         found = nil
         router.define_singleton_method(:route) { |train_routes, _callback| found = train_routes }
         router.compute(corp)
-        walks_before_paint = walked_nodes.size
+        walks_before_paint = stack_traces_while_walking.size
         `flushFrame()`
-        walks_after_paint = walked_nodes.size
+        walks_after_paint = stack_traces_while_walking.size
         flush_frames
 
         stopped = Engine::AutoRouter.new(game)
@@ -803,21 +804,26 @@ describe 'Assets' do
         stopped.compute(corp)
         `flushFrame()`
         stopped.running = false
-        walks_before_stop = walked_nodes.size
+        walks_before_stop = stack_traces_while_walking.size
         flush_frames
 
         [walks_before_paint, walks_after_paint, walks_before_stop, graph.connected_nodes(corp).size,
-         !found.nil? && summary.call(found) == expected, walked_nodes.size - walks_before_stop, stopped_routed]
+         stack_traces_while_walking.count(true), `String(Error.stackTraceLimit)` == stack_trace_limit,
+         `Opal.config.enable_stack_trace`, !found.nil? && summary.call(found) == expected,
+         stack_traces_while_walking.size - walks_before_stop, stopped_routed]
       RUBY
     end
 
-    it 'walks start nodes between frames, and stops between frames' do
-      walks_before_paint, walks_after_paint, walks, nodes, same_candidates, walks_after_stop, stopped_routed =
-        autoroute_in_browser
+    it 'walks start nodes between frames without stack traces, and stops between frames' do
+      walks_before_paint, walks_after_paint, walks, nodes, walks_with_stack_traces, limit_restored, traces_after,
+        same_candidates, walks_after_stop, stopped_routed = autoroute_in_browser
 
       expect(walks_before_paint).to eq(0)
       expect(walks_after_paint).to eq(0)
       expect(walks).to eq(nodes)
+      expect(walks_with_stack_traces).to eq(0)
+      expect(limit_restored).to be(true)
+      expect(traces_after).to be(true)
       expect(same_candidates).to be(true)
       expect(walks_after_stop).to eq(0)
       expect(stopped_routed).to be(false)
