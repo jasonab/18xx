@@ -63,6 +63,19 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     expect(operate!(major).actions_for(sml)).to include('choose_ability')
   end
 
+  it 'can still be used after turning it face down first (§6.1)' do
+    advance_to_phase_4!
+    rust_two_plus_twos!
+    game.flip_private!(sml)
+    expect(game.face_down_private?(sml)).to be(true)
+
+    train = use_sml!(major)
+
+    expect(train.name).to eq('2+2')
+    expect(sml).to be_closed
+    expect(sml.owner).to be_nil
+  end
+
   context 'when used' do
     let!(:works) do
       advance_to_phase_4!
@@ -76,6 +89,10 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(train.rusted).to be(false)
       expect(game.depot.rusted_trains.count { |t| t.name == '2+2' }).to eq(works - 1)
       expect(sml.closed?).to be(true)
+      expect(game.face_down_private?(sml)).to be(false)
+      expect(sml.owner).to be_nil
+      expect(player.companies).not_to include(sml)
+      expect(game.abilities(sml, :choose_ability)).to be_nil
     end
 
     it "doesn't count toward the train limit or the must-own-a-train rule (§11.6)" do
@@ -98,11 +115,34 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(game.double_head_candidates(major)).not_to include(train)
     end
 
+    it "can't be sold to another railroad (§14.10)" do
+      other = start_major!(game, 'GWR', game.players[1])
+      allow(game).to receive(:major_phase?).and_return(true)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), other)
+      buy_step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
+
+      expect(buy_step.buyable_trains(other)).not_to include(train)
+      expect do
+        buy_step.process_buy_train(Engine::Action::BuyTrain.new(other, train: train, price: 50))
+      end.to raise_error(Engine::GameError, /Not a buyable train/)
+    end
+
+    it 'still offers another railroad an ordinary train (§11.6)' do
+      ordinary = card('3')
+      game.buy_train(major, ordinary, :free)
+      other = start_major!(game, 'GWR', game.players[1])
+      allow(game).to receive(:major_phase?).and_return(true)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), other)
+
+      expect(round_step(round, Engine::Game::G18OE::Step::BuyTrain).buyable_trains(other)).to include(ordinary)
+    end
+
     it "counts toward a national's limit after formation" do
       game.form_national!(major)
 
       expect(train.extra).to be(false)
       expect(game.num_corp_trains(major)).to eq(1)
+      expect(sml).to be_closed
     end
   end
 
@@ -140,8 +180,9 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
 
     def merge!(target)
       stock = stock_round!(game)
-      act!(stock, Engine::Action::Choose.new(stock.current_entity, choice: minor.id))
-      act!(stock, Engine::Action::Merge.new(minor, corporation: target))
+      actor = stock.current_entity
+      act!(stock, Engine::Action::Choose.new(actor, choice: target.id))
+      act!(stock, Engine::Action::Merge.new(actor, corporation: minor))
       token_step = Engine::Game::G18OE::Step::MergeToken
       act!(stock, Engine::Action::Pass.new(stock.current_entity)) while stock.active_step.is_a?(token_step)
       stock

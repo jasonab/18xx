@@ -2,7 +2,7 @@
 
 require_relative '../../../step/track'
 require_relative 'skip_abbreviated_round'
-require_relative 'tracker'
+require_relative 'tile_points'
 
 module Engine
   module Game
@@ -10,7 +10,7 @@ module Engine
       module Step
         class Track < Engine::Step::Track
           include SkipAbbreviatedRound
-          include Tracker
+          include TilePoints
 
           def actions(entity)
             actions = super
@@ -94,10 +94,14 @@ module Engine
             tile_lay = remaining_tile_points(entity)
             text = "#{tile_lay} track points"
             abilities = @game.terrain_point_abilities(entity)
-            return text if abilities.empty?
+            unless abilities.empty?
+              points = abilities.keys.map { |color| "1 #{color}-terrain point" }.join(' + ')
+              text = "#{text} + #{points} (yellow lays only)"
+            end
+            return text unless @game.national?(entity)
 
-            points = abilities.keys.map { |color| "1 #{color}-terrain point" }.join(' + ')
-            "#{text} + #{points} (yellow lays only)"
+            red_zones = @game.national_red_zones(entity)
+            red_zones.empty? ? text : [text, "Red zones: #{red_zones.join(', ')}"]
           end
 
           def tile_points_cost(operator, action)
