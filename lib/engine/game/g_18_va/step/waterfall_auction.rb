@@ -24,7 +24,7 @@ module Engine
             false
           end
 
-          def resolve_bids_for_company(company)
+          def resolve_bids_for_company!(company)
             accept_bid(@bids[company].max_by(&:price))
             true
           end

@@ -16,21 +16,22 @@ module Engine
           @depot.depot_trains.find { |train| train.name == reserved_train_name }
         end
 
-        def reserved_train_price
-          reserved_train&.price
+        def reserved_train_price(entity)
+          reserved_train&.min_price(ability: abilities(entity, :train_discount))
         end
 
         def reserved_train_due?(entity)
-          %i[minor regional].include?(entity.type) &&
+          %i[minor regional major].include?(entity.type) &&
             entity.floated? &&
             train_obligation_active? &&
             !fulfilled_train_obligation?(entity)
         end
 
         def first_round_insolvency?(entity)
+          return false unless %i[minor regional].include?(entity.type)
           return false unless reserved_train_due?(entity)
 
-          price = reserved_train_price
+          price = reserved_train_price(entity)
           !price.nil? && entity.cash + entity.owner.cash < price
         end
 
@@ -99,12 +100,13 @@ module Engine
           end
 
           train = reserved_train
+          price = reserved_train_price(entity)
           paid = entity.cash
-          unpaid = train.price - paid
+          unpaid = price - paid
           buy_train(entity, train, paid.positive? ? paid : :free)
           fulfill_train_obligation!(entity)
           @insolvency_debts[entity] = unpaid
-          @log << "#{entity.name} receives a #{train.name} for #{format_currency(train.price)} " \
+          @log << "#{entity.name} receives a #{train.name} for #{format_currency(price)} " \
                   "with #{format_currency(unpaid)} unpaid"
 
           @share_pool.transfer_shares(entity.presidents_share.to_bundle, @share_pool, allow_president_change: false)

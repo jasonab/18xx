@@ -312,6 +312,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     end
 
     it 'reaches New York from København with a 5 train (row 12b)' do
+      game.phase.next!
       token!('I50', corp)
       route = explicit_route(buy_train!('5'), city('I50'), offboard('N1'))
 
@@ -608,6 +609,18 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
 
       expect { step.process_run_routes(Engine::Action::RunRoutes.new(corp, routes: routes)) }
         .to raise_error(Engine::GameError, /do not cover every train/)
+    end
+
+    it 'keeps a combo invalid after its routes were validated separately' do
+      long = long_crossing(first_train)
+      land = land_then_crossing(second_train)
+      long.routes = [long]
+      land.routes = [land]
+      expect(long.revenue).to eq(70)
+      expect(land.revenue).to eq(50)
+      routes = share(long, land)
+
+      expect(Engine::AutoRouter.new(game).real_revenue(routes)).to eq(-1)
     end
 
     def need!(route, zones)
